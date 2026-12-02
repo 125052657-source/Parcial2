@@ -49,7 +49,7 @@
           </div>
           <div class="avatar avatar-placeholder">
             <div class="bg-secondary/20 text-secondary w-10 rounded-full flex items-center justify-center">
-              <span class="font-bold">{{ d.nombre[0] | upper }}</span>
+              <span class="font-bold">{{ ((d.nombre or 'M')[0]) | upper }}</span>
             </div>
           </div>
         </div>
@@ -139,7 +139,10 @@
                     <button
                       type="button"
                       class="btn btn-xs btn-success btn-soft"
-                      onclick="abrirModalReceta('{{ c.doctor_nombre | e }}', '{{ c.diagnostico | e }}', '{{ c.receta | e }}')"
+                      data-doctor="{{ c.doctor_nombre }}"
+                      data-diagnostico="{{ c.diagnostico or '' }}"
+                      data-receta="{{ c.receta or '' }}"
+                      onclick="abrirModalReceta(this)"
                     >
                       Ver receta
                     </button>
@@ -149,13 +152,18 @@
                       Editar
                     </a>
                   {% endif %}
-                  <button
-                    type="button"
-                    class="btn btn-xs btn-error btn-soft"
-                    onclick="abrirModalEliminarCita({{ c.id_cita }}, '{{ c.doctor_nombre | e }}', '{{ c.fecha }}')"
-                  >
-                    Eliminar
-                  </button>
+                  {% if c.estado != 'Atendida' %}
+                    <button
+                      type="button"
+                      class="btn btn-xs btn-error btn-soft"
+                      data-id="{{ c.id_cita }}"
+                      data-doctor="{{ c.doctor_nombre }}"
+                      data-fecha="{{ c.fecha }}"
+                      onclick="abrirModalEliminarCita(this)"
+                    >
+                      Eliminar
+                    </button>
+                  {% endif %}
                 </div>
               </td>
             </tr>
@@ -181,31 +189,36 @@
     <h3 class="text-lg font-bold mb-1">Agendar nueva cita médica</h3>
     <p class="text-sm text-base-content/60 mb-4">Selecciona un médico general y el horario deseado</p>
 
-    <form method="post" action="{{ url_for('crear_cita') }}" class="space-y-3">
+    <form method="post" action="{{ url_for('crear_cita') }}" id="formNuevaCita" class="space-y-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <fieldset class="fieldset">
         <legend class="fieldset-legend">Médico General</legend>
         <select name="id_doctor" id="cita_id_doctor" required class="select select-bordered w-full validator">
           <option value="" disabled selected>Selecciona un médico</option>
           {% for d in doctores %}
-            <option value="{{ d.id_usuario }}">{{ d.nombre }} ({{ d.consultorio or 'General' }})</option>
+            <option value="{{ d.id_usuario }}" data-horario="{{ d.horario or 'Horario general (07:00 - 21:00)' }}">
+              {{ d.nombre }} ({{ d.consultorio or 'General' }})
+            </option>
           {% endfor %}
         </select>
+        <p id="citaHorarioHint" class="text-xs text-base-content/60 mt-1"></p>
       </fieldset>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Fecha</legend>
-          <input type="date" name="fecha" min="{{ hoy }}" value="{{ hoy }}" required class="input input-bordered w-full validator" />
+          <input type="date" name="fecha" id="cita_fecha" min="{{ hoy }}" max="{{ max_fecha }}" value="{{ hoy }}" required class="input input-bordered w-full validator" />
         </fieldset>
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Hora</legend>
-          <input type="time" name="hora" required class="input input-bordered w-full validator" />
+          <input type="time" name="hora" id="cita_hora" required class="input input-bordered w-full validator" />
         </fieldset>
       </div>
 
       <fieldset class="fieldset">
         <legend class="fieldset-legend">Motivo de consulta</legend>
-        <input type="text" name="motivo" minlength="3" maxlength="150" required class="input input-bordered w-full validator" placeholder="Ej. Chequeo general, dolor de garganta..." />
+        <input type="text" name="motivo" id="cita_motivo" minlength="3" maxlength="150" required class="input input-bordered w-full validator" placeholder="Ej. Chequeo general, dolor de garganta..." />
+        <p class="validator-hint hidden">Ingresa entre 3 y 150 caracteres válidos.</p>
       </fieldset>
 
       <fieldset class="fieldset">
@@ -233,7 +246,7 @@
     <div class="space-y-3 bg-base-200 p-4 rounded-box text-sm">
       <div>
         <div class="font-semibold text-xs uppercase text-base-content/60">Diagnóstico</div>
-        <p id="recetaDiagnostico" class="mt-1"></p>
+        <p id="recetaDiagnostico" class="mt-1 whitespace-pre-line"></p>
       </div>
       <div>
         <div class="font-semibold text-xs uppercase text-base-content/60">Receta e indicaciones</div>
@@ -259,6 +272,7 @@
       ¿Deseas eliminar tu cita con <strong id="delDoctorCita"></strong> del día <strong id="delFechaCita"></strong>?
     </p>
     <form method="post" id="formEliminarCita">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="modal-action justify-between items-center">
         <a id="linkVistaEliminarCita" href="#" class="link link-hover text-xs text-base-content/60">
           Ver detalle completo
@@ -274,33 +288,85 @@
 </dialog>
 
 <script>
-  function abrirModalNuevaCita(idDoctor) {
-    const select = document.getElementById('cita_id_doctor');
-    if (idDoctor) {
-      select.value = idDoctor;
+  const hoyCita = '{{ hoy }}';
+  const selectDocCita = document.getElementById('cita_id_doctor');
+  const horarioHintCita = document.getElementById('citaHorarioHint');
+  const fechaNuevaCita = document.getElementById('cita_fecha');
+  const horaNuevaCita = document.getElementById('cita_hora');
+  const motivoNuevaCita = document.getElementById('cita_motivo');
+  const formNuevaCita = document.getElementById('formNuevaCita');
+
+  function actualizarHorarioCitaHint() {
+    const opt = selectDocCita.options[selectDocCita.selectedIndex];
+    horarioHintCita.textContent = opt && opt.dataset.horario ? `Horario del médico: ${opt.dataset.horario}` : '';
+  }
+
+  function validarFechaHoraNuevaCita() {
+    if (fechaNuevaCita.value === hoyCita && horaNuevaCita.value) {
+      const ahora = new Date();
+      const [hh, mm] = horaNuevaCita.value.split(':').map(Number);
+      const elegida = new Date();
+      elegida.setHours(hh, mm, 0, 0);
+      if (elegida <= ahora) {
+        horaNuevaCita.setCustomValidity('Para citas de hoy, selecciona una hora posterior a la actual.');
+        return;
+      }
     }
+    horaNuevaCita.setCustomValidity('');
+  }
+
+  function validarMotivoNuevaCita() {
+    const val = motivoNuevaCita.value.trim();
+    const alnum = (val.match(/[A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9]/g) || []).length;
+    motivoNuevaCita.setCustomValidity(val.length < 3 || alnum < 2 ? 'Ingresa un motivo de consulta válido (mín. 3 caracteres).' : '');
+  }
+
+  selectDocCita.addEventListener('change', actualizarHorarioCitaHint);
+  fechaNuevaCita.addEventListener('change', validarFechaHoraNuevaCita);
+  horaNuevaCita.addEventListener('input', validarFechaHoraNuevaCita);
+  motivoNuevaCita.addEventListener('input', validarMotivoNuevaCita);
+  formNuevaCita.addEventListener('submit', () => {
+    validarFechaHoraNuevaCita();
+    validarMotivoNuevaCita();
+  });
+
+  function abrirModalNuevaCita(idDoctor) {
+    if (idDoctor) {
+      selectDocCita.value = idDoctor;
+    }
+    actualizarHorarioCitaHint();
     modalNuevaCita.showModal();
   }
 
-  function abrirModalReceta(doctor, diag, receta) {
-    document.getElementById('recetaDoctor').textContent = doctor;
-    document.getElementById('recetaDiagnostico').textContent = diag || 'Sin diagnóstico';
-    document.getElementById('recetaIndicaciones').textContent = receta || 'Sin indicaciones';
+  function escapeHtml(texto) {
+    return String(texto || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function abrirModalReceta(btn) {
+    document.getElementById('recetaDoctor').textContent = btn.dataset.doctor || '';
+    document.getElementById('recetaDiagnostico').textContent = btn.dataset.diagnostico || 'Sin diagnóstico';
+    document.getElementById('recetaIndicaciones').textContent = btn.dataset.receta || 'Sin indicaciones';
     modalVerReceta.showModal();
   }
 
   function imprimirReceta() {
-    const doctor = document.getElementById('recetaDoctor').textContent;
-    const diag = document.getElementById('recetaDiagnostico').textContent;
-    const receta = document.getElementById('recetaIndicaciones').textContent;
+    const doctor = escapeHtml(document.getElementById('recetaDoctor').textContent);
+    const diag = escapeHtml(document.getElementById('recetaDiagnostico').textContent);
+    const receta = escapeHtml(document.getElementById('recetaIndicaciones').textContent);
     const win = window.open('', '_blank', 'width=700,height=600');
+    if (!win) return;
     win.document.write(`
       <html><head><title>Receta Médica</title>
       <style>body{font-family:Arial,sans-serif;padding:32px;color:#111}h1{color:#0B3560;margin-bottom:4px}hr{margin:16px 0}pre{white-space:pre-wrap;font-family:inherit}</style>
       </head><body>
       <h1>Médico General · Receta Médica</h1>
       <p><strong>Atendido por:</strong> ${doctor}</p><hr>
-      <p><strong>Diagnóstico:</strong><br>${diag}</p>
+      <p><strong>Diagnóstico:</strong></p><pre>${diag}</pre>
       <p><strong>Receta e indicaciones:</strong></p><pre>${receta}</pre>
       <script>window.onload=function(){window.print();}<\/script>
       </body></html>
@@ -308,9 +374,10 @@
     win.document.close();
   }
 
-  function abrirModalEliminarCita(id, doctor, fecha) {
-    document.getElementById('delDoctorCita').textContent = doctor;
-    document.getElementById('delFechaCita').textContent = fecha;
+  function abrirModalEliminarCita(btn) {
+    const id = btn.dataset.id;
+    document.getElementById('delDoctorCita').textContent = btn.dataset.doctor || '';
+    document.getElementById('delFechaCita').textContent = btn.dataset.fecha || '';
     document.getElementById('formEliminarCita').action = `/usuario/cita/eliminar/${id}`;
     document.getElementById('linkVistaEliminarCita').href = `/usuario/cita/eliminar/${id}`;
     modalEliminarCita.showModal();

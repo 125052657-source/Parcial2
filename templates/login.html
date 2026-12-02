@@ -36,6 +36,7 @@
       {% endwith %}
 
       <form method="post" action="{{ url_for('login') }}" class="space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Correo electrónico</legend>
           <input
@@ -44,6 +45,7 @@
             value="{{ correo or '' }}"
             placeholder="doctor@clinica.com"
             maxlength="120"
+            autocomplete="email"
             required
             class="input input-bordered w-full validator"
           />
@@ -56,11 +58,12 @@
             type="password"
             name="password"
             placeholder="••••••••"
-            minlength="6"
+            maxlength="128"
+            autocomplete="current-password"
             required
             class="input input-bordered w-full validator"
           />
-          <p class="validator-hint hidden">La contraseña debe tener al menos 6 caracteres.</p>
+          <p class="validator-hint hidden">Ingresa tu contraseña.</p>
         </fieldset>
 
         <button type="submit" class="btn btn-primary w-full mt-2">Entrar al sistema</button>

@@ -46,6 +46,7 @@
         type="text"
         name="q"
         value="{{ q or '' }}"
+        maxlength="100"
         placeholder="Buscar por nombre del paciente o motivo..."
         class="input input-bordered flex-1"
       />
@@ -113,6 +114,7 @@
                 <div class="flex justify-end gap-1 flex-wrap">
                   {% if c.estado == 'Pendiente' %}
                     <form method="post" action="{{ url_for('doctor_cambiar_estado_cita', id=c.id_cita) }}" class="inline">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <input type="hidden" name="estado" value="Confirmada">
                       <button type="submit" class="btn btn-xs btn-info btn-soft">Confirmar</button>
                     </form>
@@ -121,11 +123,20 @@
                     <button
                       type="button"
                       class="btn btn-xs btn-success btn-soft"
-                      onclick="abrirModalAtender({{ c.id_cita }}, '{{ c.paciente_nombre | e }}', '{{ c.motivo | e }}')"
+                      data-id="{{ c.id_cita }}"
+                      data-paciente="{{ c.paciente_nombre }}"
+                      data-motivo="{{ c.motivo }}"
+                      onclick="abrirModalAtender(this)"
                     >
                       Atender
                     </button>
-                    <form method="post" action="{{ url_for('doctor_cambiar_estado_cita', id=c.id_cita) }}" class="inline">
+                    <form
+                      method="post"
+                      action="{{ url_for('doctor_cambiar_estado_cita', id=c.id_cita) }}"
+                      class="inline"
+                      onsubmit="return confirm('¿Seguro que deseas cancelar esta cita médica?');"
+                    >
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                       <input type="hidden" name="estado" value="Cancelada">
                       <button type="submit" class="btn btn-xs btn-error btn-soft">Cancelar</button>
                     </form>
@@ -133,7 +144,10 @@
                     <button
                       type="button"
                       class="btn btn-xs btn-ghost"
-                      onclick="abrirModalVerConsulta('{{ c.paciente_nombre | e }}', '{{ c.diagnostico | e }}', '{{ c.receta | e }}')"
+                      data-paciente="{{ c.paciente_nombre }}"
+                      data-diagnostico="{{ c.diagnostico or '' }}"
+                      data-receta="{{ c.receta or '' }}"
+                      onclick="abrirModalVerConsulta(this)"
                     >
                       Ver consulta
                     </button>
@@ -166,13 +180,16 @@
     </p>
 
     <form method="post" id="formAtenderCita" class="space-y-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <fieldset class="fieldset">
         <legend class="fieldset-legend">Diagnóstico</legend>
-        <textarea name="diagnostico" id="atenderDiag" rows="3" minlength="5" required class="textarea textarea-bordered w-full validator" placeholder="Describe el diagnóstico clínico..."></textarea>
+        <textarea name="diagnostico" id="atenderDiag" rows="3" minlength="5" maxlength="1000" required class="textarea textarea-bordered w-full validator" placeholder="Describe el diagnóstico clínico..."></textarea>
+        <p class="validator-hint hidden">Ingresa entre 5 y 1000 caracteres válidos.</p>
       </fieldset>
       <fieldset class="fieldset">
         <legend class="fieldset-legend">Receta e indicaciones</legend>
-        <textarea name="receta" id="atenderReceta" rows="3" minlength="3" required class="textarea textarea-bordered w-full validator" placeholder="Medicamentos, dosis y cuidados..."></textarea>
+        <textarea name="receta" id="atenderReceta" rows="3" minlength="3" maxlength="1000" required class="textarea textarea-bordered w-full validator" placeholder="Medicamentos, dosis y cuidados..."></textarea>
+        <p class="validator-hint hidden">Ingresa entre 3 y 1000 caracteres válidos.</p>
       </fieldset>
       <div class="modal-action">
         <button type="button" class="btn btn-ghost" onclick="modalAtenderCita.close()">Cancelar</button>
@@ -194,7 +211,7 @@
     <div class="space-y-3 bg-base-200 p-4 rounded-box text-sm">
       <div>
         <div class="font-semibold text-xs uppercase text-base-content/60">Diagnóstico</div>
-        <p id="verDiagnostico" class="mt-1"></p>
+        <p id="verDiagnostico" class="mt-1 whitespace-pre-line"></p>
       </div>
       <div>
         <div class="font-semibold text-xs uppercase text-base-content/60">Receta / Indicaciones</div>
@@ -216,6 +233,7 @@
     </form>
     <h3 class="text-lg font-bold mb-3">Actualizar consultorio y horario</h3>
     <form method="post" action="{{ url_for('doctor_actualizar_perfil') }}" class="space-y-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <fieldset class="fieldset">
         <legend class="fieldset-legend">Consultorio</legend>
         <select name="consultorio" required class="select select-bordered w-full validator">
@@ -248,19 +266,38 @@
 </dialog>
 
 <script>
-  function abrirModalAtender(id, paciente, motivo) {
-    document.getElementById('atenderPaciente').textContent = paciente;
-    document.getElementById('atenderMotivo').textContent = motivo;
-    document.getElementById('formAtenderCita').action = `/doctor/cita/${id}/atender`;
-    document.getElementById('atenderDiag').value = '';
-    document.getElementById('atenderReceta').value = '';
+  const formAtender = document.getElementById('formAtenderCita');
+  const diagInput = document.getElementById('atenderDiag');
+  const recetaInput = document.getElementById('atenderReceta');
+
+  function validarTextoClinico(input, minLen, mensaje) {
+    const val = input.value.trim();
+    const alnum = (val.match(/[A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9]/g) || []).length;
+    input.setCustomValidity(val.length < minLen || alnum < 2 ? mensaje : '');
+  }
+
+  diagInput.addEventListener('input', () => validarTextoClinico(diagInput, 5, 'El diagnóstico debe tener al menos 5 caracteres válidos.'));
+  recetaInput.addEventListener('input', () => validarTextoClinico(recetaInput, 3, 'La receta debe tener al menos 3 caracteres válidos.'));
+  formAtender.addEventListener('submit', () => {
+    validarTextoClinico(diagInput, 5, 'El diagnóstico debe tener al menos 5 caracteres válidos.');
+    validarTextoClinico(recetaInput, 3, 'La receta debe tener al menos 3 caracteres válidos.');
+  });
+
+  function abrirModalAtender(btn) {
+    document.getElementById('atenderPaciente').textContent = btn.dataset.paciente || '';
+    document.getElementById('atenderMotivo').textContent = btn.dataset.motivo || '';
+    formAtender.action = `/doctor/cita/${btn.dataset.id}/atender`;
+    diagInput.value = '';
+    recetaInput.value = '';
+    diagInput.setCustomValidity('');
+    recetaInput.setCustomValidity('');
     modalAtenderCita.showModal();
   }
 
-  function abrirModalVerConsulta(paciente, diag, receta) {
-    document.getElementById('verPaciente').textContent = paciente;
-    document.getElementById('verDiagnostico').textContent = diag;
-    document.getElementById('verReceta').textContent = receta;
+  function abrirModalVerConsulta(btn) {
+    document.getElementById('verPaciente').textContent = btn.dataset.paciente || '';
+    document.getElementById('verDiagnostico').textContent = btn.dataset.diagnostico || 'Sin diagnóstico';
+    document.getElementById('verReceta').textContent = btn.dataset.receta || 'Sin indicaciones';
     modalVerConsulta.showModal();
   }
 </script>

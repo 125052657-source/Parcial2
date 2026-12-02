@@ -36,18 +36,22 @@
       {% endwith %}
 
       <form method="post" action="{{ url_for('registro') }}" id="formRegistro" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Nombre completo</legend>
           <input
             type="text"
             name="nombre"
+            id="reg_nombre"
             value="{{ form.nombre or '' }}"
             placeholder="Ej. Dra. Laura Castillo"
+            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü.\-'\s]{3,100}"
             minlength="3"
             maxlength="100"
             required
             class="input input-bordered w-full validator"
           />
+          <p class="validator-hint hidden">Solo letras, espacios, puntos o guiones (3 a 100 caracteres).</p>
         </fieldset>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -62,6 +66,7 @@
               required
               class="input input-bordered w-full validator"
             />
+            <p class="validator-hint hidden">Ingresa un correo electrónico válido.</p>
           </fieldset>
 
           <fieldset class="fieldset">
@@ -69,6 +74,7 @@
             <input
               type="tel"
               name="telefono"
+              id="reg_telefono"
               value="{{ form.telefono or '' }}"
               placeholder="555-201-3344"
               pattern="[0-9+\-\s()]{7,20}"
@@ -77,6 +83,7 @@
               required
               class="input input-bordered w-full validator"
             />
+            <p class="validator-hint hidden">Ingresa entre 7 y 15 dígitos válidos.</p>
           </fieldset>
         </div>
 
@@ -125,11 +132,13 @@
               type="password"
               name="password"
               id="reg_password"
-              placeholder="Mín. 6 caracteres"
+              placeholder="Letras y números (mín. 6)"
               minlength="6"
+              maxlength="128"
               required
               class="input input-bordered w-full validator"
             />
+            <p class="validator-hint hidden">6 a 128 caracteres, sin espacios, con letras y números.</p>
           </fieldset>
 
           <fieldset class="fieldset">
@@ -140,6 +149,7 @@
               id="reg_confirmar"
               placeholder="Repite contraseña"
               minlength="6"
+              maxlength="128"
               required
               class="input input-bordered w-full validator"
             />
@@ -160,6 +170,8 @@
 
   <script>
     const form = document.getElementById('formRegistro');
+    const nombre = document.getElementById('reg_nombre');
+    const telefono = document.getElementById('reg_telefono');
     const pass = document.getElementById('reg_password');
     const conf = document.getElementById('reg_confirmar');
     const errMatch = document.getElementById('error_match');
@@ -182,10 +194,39 @@
       }
     }
 
+    function validarNombre() {
+      const val = nombre.value.trim();
+      const letras = (val.match(/[A-Za-zÁÉÍÓÚáéíóúÑñÜü]/g) || []).length;
+      nombre.setCustomValidity(val && letras < 3 ? 'El nombre debe contener al menos 3 letras.' : '');
+    }
+
+    function validarTelefono() {
+      const digitos = telefono.value.replace(/\D/g, '');
+      telefono.setCustomValidity(
+        telefono.value && (digitos.length < 7 || digitos.length > 15)
+          ? 'El teléfono debe contener entre 7 y 15 dígitos.'
+          : ''
+      );
+    }
+
+    function validarPassword() {
+      const val = pass.value;
+      let msg = '';
+      if (val) {
+        if (/\s/.test(val)) {
+          msg = 'La contraseña no puede contener espacios.';
+        } else if (!/[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(val) || !/\d/.test(val)) {
+          msg = 'La contraseña debe incluir al menos una letra y un número.';
+        }
+      }
+      pass.setCustomValidity(msg);
+      validarCoincidencia();
+    }
+
     function validarCoincidencia() {
-      if (conf.value && pass.value !== conf.value) {
+      if ((conf.value || pass.value) && pass.value !== conf.value) {
         conf.setCustomValidity('Las contraseñas no coinciden');
-        errMatch.classList.remove('hidden');
+        errMatch.classList.toggle('hidden', !conf.value);
       } else {
         conf.setCustomValidity('');
         errMatch.classList.add('hidden');
@@ -194,9 +235,16 @@
 
     rolSelect.addEventListener('change', actualizarCamposDoctor);
     actualizarCamposDoctor();
-    pass.addEventListener('input', validarCoincidencia);
+    nombre.addEventListener('input', validarNombre);
+    telefono.addEventListener('input', validarTelefono);
+    pass.addEventListener('input', validarPassword);
     conf.addEventListener('input', validarCoincidencia);
-    form.addEventListener('submit', validarCoincidencia);
+    form.addEventListener('submit', () => {
+      validarNombre();
+      validarTelefono();
+      validarPassword();
+      validarCoincidencia();
+    });
   </script>
 
 </body>

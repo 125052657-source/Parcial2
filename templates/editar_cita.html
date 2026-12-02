@@ -13,33 +13,36 @@
 
   <div class="card bg-base-100 shadow-md border border-base-300">
     <div class="card-body">
-      <form method="post" action="{{ url_for('editar_cita', id=cita.id_cita) }}" class="space-y-4">
+      <form method="post" action="{{ url_for('editar_cita', id=cita.id_cita) }}" id="formEditarCita" class="space-y-4">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Médico General</legend>
-          <select name="id_doctor" required class="select select-bordered w-full validator">
+          <select name="id_doctor" id="edit_id_doctor" required class="select select-bordered w-full validator">
             {% for d in doctores %}
-              <option value="{{ d.id_usuario }}" {{ 'selected' if cita.id_doctor == d.id_usuario }}>
+              <option value="{{ d.id_usuario }}" data-horario="{{ d.horario or 'Horario general (07:00 - 21:00)' }}" {{ 'selected' if cita.id_doctor == d.id_usuario }}>
                 {{ d.nombre }} ({{ d.consultorio or 'General' }})
               </option>
             {% endfor %}
           </select>
+          <p id="editHorarioHint" class="text-xs text-base-content/60 mt-1"></p>
         </fieldset>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <fieldset class="fieldset">
             <legend class="fieldset-legend">Fecha</legend>
-            <input type="date" name="fecha" min="{{ hoy }}" value="{{ cita.fecha }}" required class="input input-bordered w-full validator" />
+            <input type="date" name="fecha" id="edit_fecha" min="{{ hoy }}" max="{{ max_fecha }}" value="{{ cita.fecha }}" required class="input input-bordered w-full validator" />
           </fieldset>
 
           <fieldset class="fieldset">
             <legend class="fieldset-legend">Hora</legend>
-            <input type="time" name="hora" value="{{ cita.hora_str or cita.hora }}" required class="input input-bordered w-full validator" />
+            <input type="time" name="hora" id="edit_hora" value="{{ cita.hora_str or cita.hora }}" required class="input input-bordered w-full validator" />
           </fieldset>
         </div>
 
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Motivo de consulta</legend>
-          <input type="text" name="motivo" value="{{ cita.motivo }}" minlength="3" maxlength="150" required class="input input-bordered w-full validator" />
+          <input type="text" name="motivo" id="edit_motivo" value="{{ cita.motivo }}" minlength="3" maxlength="150" required class="input input-bordered w-full validator" />
+          <p class="validator-hint hidden">Ingresa entre 3 y 150 caracteres válidos.</p>
         </fieldset>
 
         <fieldset class="fieldset">
@@ -55,4 +58,51 @@
     </div>
   </div>
 </div>
+
+<script>
+  (function () {
+    const form = document.getElementById('formEditarCita');
+    const selDoc = document.getElementById('edit_id_doctor');
+    const hint = document.getElementById('editHorarioHint');
+    const fechaInput = document.getElementById('edit_fecha');
+    const horaInput = document.getElementById('edit_hora');
+    const motivoInput = document.getElementById('edit_motivo');
+    const hoy = '{{ hoy }}';
+
+    function actualizarHorarioHint() {
+      const opt = selDoc.options[selDoc.selectedIndex];
+      hint.textContent = opt && opt.dataset.horario ? `Horario del médico: ${opt.dataset.horario}` : '';
+    }
+
+    function validarFechaHora() {
+      if (fechaInput.value === hoy && horaInput.value) {
+        const ahora = new Date();
+        const [hh, mm] = horaInput.value.split(':').map(Number);
+        const elegida = new Date();
+        elegida.setHours(hh, mm, 0, 0);
+        if (elegida <= ahora) {
+          horaInput.setCustomValidity('Para citas de hoy, selecciona una hora posterior a la actual.');
+          return;
+        }
+      }
+      horaInput.setCustomValidity('');
+    }
+
+    function validarMotivo() {
+      const val = motivoInput.value.trim();
+      const alnum = (val.match(/[A-Za-zÁÉÍÓÚáéíóúÑñÜü0-9]/g) || []).length;
+      motivoInput.setCustomValidity(val.length < 3 || alnum < 2 ? 'Ingresa un motivo de consulta válido (mín. 3 caracteres).' : '');
+    }
+
+    selDoc.addEventListener('change', actualizarHorarioHint);
+    fechaInput.addEventListener('change', validarFechaHora);
+    horaInput.addEventListener('input', validarFechaHora);
+    motivoInput.addEventListener('input', validarMotivo);
+    form.addEventListener('submit', () => {
+      validarFechaHora();
+      validarMotivo();
+    });
+    actualizarHorarioHint();
+  })();
+</script>
 {% endblock %}

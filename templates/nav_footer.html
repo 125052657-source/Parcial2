@@ -67,7 +67,7 @@
       <div class="dropdown dropdown-end">
         <div tabindex="0" role="button" class="btn btn-ghost btn-circle avatar avatar-placeholder">
           <div class="bg-primary text-primary-content w-10 rounded-full flex items-center justify-center">
-            <span class="text-base font-bold">{{ (session.get('usuario_nombre', 'U')[0]) | upper }}</span>
+            <span class="text-base font-bold">{{ ((session.get('usuario_nombre') or 'U')[0]) | upper }}</span>
           </div>
         </div>
         <ul tabindex="0" class="menu menu-sm dropdown-content bg-base-100 rounded-box z-10 mt-3 w-56 p-2 shadow-lg border border-base-300">
@@ -120,15 +120,38 @@
       <h3 class="text-lg font-bold mb-1">Mi perfil</h3>
       <p class="text-sm text-base-content/60 mb-4">{{ session.get('usuario_correo', '') }} · {{ session.get('rol_nombre', '') }}</p>
 
-      <form method="post" action="{{ url_for('actualizar_mi_perfil') }}" class="space-y-3">
+      <form method="post" action="{{ url_for('actualizar_mi_perfil') }}" id="formMiPerfil" class="space-y-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Nombre completo</legend>
-          <input type="text" name="nombre" value="{{ session.get('usuario_nombre', '') }}" minlength="3" maxlength="100" required class="input input-bordered w-full validator" />
+          <input
+            type="text"
+            name="nombre"
+            id="perfil_nombre"
+            value="{{ session.get('usuario_nombre', '') }}"
+            pattern="[A-Za-zÁÉÍÓÚáéíóúÑñÜü.\-'\s]{3,100}"
+            minlength="3"
+            maxlength="100"
+            required
+            class="input input-bordered w-full validator"
+          />
+          <p class="validator-hint hidden">Solo letras, espacios, puntos o guiones (3 a 100 caracteres).</p>
         </fieldset>
 
         <fieldset class="fieldset">
           <legend class="fieldset-legend">Teléfono</legend>
-          <input type="tel" name="telefono" value="{{ session.get('usuario_telefono', '') }}" pattern="[0-9+\-\s()]{7,20}" minlength="7" maxlength="20" required class="input input-bordered w-full validator" />
+          <input
+            type="tel"
+            name="telefono"
+            id="perfil_telefono"
+            value="{{ session.get('usuario_telefono', '') }}"
+            pattern="[0-9+\-\s()]{7,20}"
+            minlength="7"
+            maxlength="20"
+            required
+            class="input input-bordered w-full validator"
+          />
+          <p class="validator-hint hidden">Ingresa entre 7 y 15 dígitos válidos.</p>
         </fieldset>
 
         <div class="divider text-xs text-base-content/50">Cambiar contraseña (opcional)</div>
@@ -136,11 +159,11 @@
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <fieldset class="fieldset">
             <legend class="fieldset-legend">Nueva contraseña</legend>
-            <input type="password" name="password" id="perfil_pass" minlength="6" placeholder="Opcional" class="input input-bordered w-full" />
+            <input type="password" name="password" id="perfil_pass" minlength="6" maxlength="128" placeholder="Letras y números (opcional)" class="input input-bordered w-full" />
           </fieldset>
           <fieldset class="fieldset">
             <legend class="fieldset-legend">Confirmar</legend>
-            <input type="password" name="confirmar" id="perfil_conf" minlength="6" placeholder="Repite" class="input input-bordered w-full" />
+            <input type="password" name="confirmar" id="perfil_conf" minlength="6" maxlength="128" placeholder="Repite" class="input input-bordered w-full" />
           </fieldset>
         </div>
 
@@ -154,19 +177,58 @@
   </dialog>
 
   <script>
-    const pPass = document.getElementById('perfil_pass');
-    const pConf = document.getElementById('perfil_conf');
-    if (pPass && pConf) {
+    (function () {
+      const formPerfil = document.getElementById('formMiPerfil');
+      const pNombre = document.getElementById('perfil_nombre');
+      const pTel = document.getElementById('perfil_telefono');
+      const pPass = document.getElementById('perfil_pass');
+      const pConf = document.getElementById('perfil_conf');
+
+      if (!formPerfil) return;
+
+      const validarPerfilNombre = () => {
+        const val = pNombre.value.trim();
+        const letras = (val.match(/[A-Za-zÁÉÍÓÚáéíóúÑñÜü]/g) || []).length;
+        pNombre.setCustomValidity(val && letras < 3 ? 'El nombre debe contener al menos 3 letras.' : '');
+      };
+
+      const validarPerfilTel = () => {
+        const digitos = pTel.value.replace(/\D/g, '');
+        pTel.setCustomValidity(
+          pTel.value && (digitos.length < 7 || digitos.length > 15)
+            ? 'El teléfono debe contener entre 7 y 15 dígitos.'
+            : ''
+        );
+      };
+
       const validarPerfilPass = () => {
         if (pPass.value || pConf.value) {
+          let msgPass = '';
+          if (pPass.value.length < 6 || pPass.value.length > 128) {
+            msgPass = 'La nueva contraseña debe tener entre 6 y 128 caracteres.';
+          } else if (/\s/.test(pPass.value)) {
+            msgPass = 'La contraseña no puede contener espacios.';
+          } else if (!/[A-Za-zÁÉÍÓÚáéíóúÑñ]/.test(pPass.value) || !/\d/.test(pPass.value)) {
+            msgPass = 'La contraseña debe incluir al menos una letra y un número.';
+          }
+          pPass.setCustomValidity(msgPass);
           pConf.setCustomValidity(pPass.value !== pConf.value ? 'Las contraseñas no coinciden' : '');
         } else {
+          pPass.setCustomValidity('');
           pConf.setCustomValidity('');
         }
       };
+
+      pNombre.addEventListener('input', validarPerfilNombre);
+      pTel.addEventListener('input', validarPerfilTel);
       pPass.addEventListener('input', validarPerfilPass);
       pConf.addEventListener('input', validarPerfilPass);
-    }
+      formPerfil.addEventListener('submit', () => {
+        validarPerfilNombre();
+        validarPerfilTel();
+        validarPerfilPass();
+      });
+    })();
   </script>
 
 </body>
