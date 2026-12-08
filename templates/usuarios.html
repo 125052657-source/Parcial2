@@ -1,0 +1,299 @@
+{% extends "nav_footer.html" %}
+{% block title %}Médicos y Mis Citas{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold">Médicos Generales y Mis Citas</h1>
+    <p class="text-sm text-base-content/60">Agenda tu consulta con un médico general y da seguimiento a tus citas</p>
+  </div>
+  <button type="button" class="btn btn-primary" onclick="abrirModalNuevaCita('')">
+    + Agendar Cita
+  </button>
+</div>
+
+<!-- Tarjetas de resumen -->
+<div class="stats stats-vertical lg:stats-horizontal shadow-sm bg-base-100 border border-base-300 w-full mb-6">
+  <div class="stat">
+    <div class="stat-title">Mis Citas Totales</div>
+    <div class="stat-value text-primary">{{ resumen.total }}</div>
+    <div class="stat-desc">Historial registrado</div>
+  </div>
+  <div class="stat">
+    <div class="stat-title">Pendientes</div>
+    <div class="stat-value text-warning">{{ resumen.pendientes }}</div>
+    <div class="stat-desc">En espera de confirmación</div>
+  </div>
+  <div class="stat">
+    <div class="stat-title">Confirmadas</div>
+    <div class="stat-value text-info">{{ resumen.confirmadas }}</div>
+    <div class="stat-desc">Próximas consultas</div>
+  </div>
+  <div class="stat">
+    <div class="stat-title">Atendidas</div>
+    <div class="stat-value text-success">{{ resumen.atendidas }}</div>
+    <div class="stat-desc">Con diagnóstico y receta</div>
+  </div>
+</div>
+
+<!-- Directorio de Médicos Generales -->
+<h2 class="text-lg font-bold mb-3">Médicos Generales Disponibles</h2>
+<div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
+  {% for d in doctores %}
+    <div class="card bg-base-100 shadow-sm border border-base-300">
+      <div class="card-body p-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h3 class="font-bold text-base">{{ d.nombre }}</h3>
+            <span class="badge badge-secondary badge-soft badge-sm mt-1">Medicina General</span>
+          </div>
+          <div class="avatar avatar-placeholder">
+            <div class="bg-secondary/20 text-secondary w-10 rounded-full flex items-center justify-center">
+              <span class="font-bold">{{ d.nombre[0] | upper }}</span>
+            </div>
+          </div>
+        </div>
+        <div class="text-xs text-base-content/70 mt-3 space-y-1">
+          <p><span class="font-semibold">Consultorio:</span> {{ d.consultorio or 'Por asignar' }}</p>
+          <p><span class="font-semibold">Horario:</span> {{ d.horario or 'Consultar disponibilidad' }}</p>
+          <p><span class="font-semibold">Teléfono:</span> {{ d.telefono }}</p>
+        </div>
+        <div class="card-actions justify-end mt-3">
+          <button
+            type="button"
+            class="btn btn-sm btn-primary btn-soft w-full"
+            onclick="abrirModalNuevaCita('{{ d.id_usuario }}')"
+          >
+            Agendar con este médico
+          </button>
+        </div>
+      </div>
+    </div>
+  {% else %}
+    <div class="alert alert-info alert-soft col-span-full">
+      <span>Aún no hay médicos generales registrados en el sistema.</span>
+    </div>
+  {% endfor %}
+</div>
+
+<!-- Filtro y Tabla de Citas -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-3">
+  <h2 class="text-lg font-bold">Mis Citas Médicas</h2>
+  <form method="get" action="{{ url_for('usuario') }}" class="flex gap-2">
+    <select name="estado" class="select select-bordered select-sm">
+      <option value="">Todos los estados</option>
+      {% for est in estados %}
+        <option value="{{ est }}" {{ 'selected' if estado_filtro == est }}>{{ est }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-neutral btn-sm">Filtrar</button>
+    {% if estado_filtro %}
+      <a href="{{ url_for('usuario') }}" class="btn btn-ghost btn-sm">Limpiar</a>
+    {% endif %}
+  </form>
+</div>
+
+<div class="card bg-base-100 shadow-sm border border-base-300">
+  <div class="card-body p-0">
+    <div class="overflow-x-auto">
+      <table class="table table-zebra">
+        <thead>
+          <tr>
+            <th>Fecha / Hora</th>
+            <th>Médico General</th>
+            <th>Consultorio</th>
+            <th>Motivo</th>
+            <th>Estado</th>
+            <th class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in citas %}
+            <tr>
+              <td>
+                <div class="font-semibold">{{ c.fecha }}</div>
+                <div class="text-xs text-base-content/60 font-mono">{{ c.hora }}</div>
+              </td>
+              <td class="font-medium">{{ c.doctor_nombre }}</td>
+              <td class="text-sm">{{ c.doctor_consultorio or 'General' }}</td>
+              <td class="max-w-xs">
+                <div class="text-sm font-medium">{{ c.motivo }}</div>
+                {% if c.sintomas %}
+                  <div class="text-xs text-base-content/60 truncate">{{ c.sintomas }}</div>
+                {% endif %}
+              </td>
+              <td>
+                {% if c.estado == 'Pendiente' %}
+                  <span class="badge badge-warning badge-soft">{{ c.estado }}</span>
+                {% elif c.estado == 'Confirmada' %}
+                  <span class="badge badge-info badge-soft">{{ c.estado }}</span>
+                {% elif c.estado == 'Atendida' %}
+                  <span class="badge badge-success badge-soft">{{ c.estado }}</span>
+                {% else %}
+                  <span class="badge badge-error badge-soft">{{ c.estado }}</span>
+                {% endif %}
+              </td>
+              <td class="text-right">
+                <div class="flex justify-end gap-2">
+                  {% if c.estado == 'Atendida' %}
+                    <button
+                      type="button"
+                      class="btn btn-xs btn-success btn-soft"
+                      onclick="abrirModalReceta('{{ c.doctor_nombre | e }}', '{{ c.diagnostico | e }}', '{{ c.receta | e }}')"
+                    >
+                      Ver receta
+                    </button>
+                  {% endif %}
+                  {% if c.estado in ['Pendiente', 'Confirmada'] %}
+                    <a href="{{ url_for('editar_cita', id=c.id_cita) }}" class="btn btn-xs btn-info btn-soft">
+                      Editar
+                    </a>
+                  {% endif %}
+                  <button
+                    type="button"
+                    class="btn btn-xs btn-error btn-soft"
+                    onclick="abrirModalEliminarCita({{ c.id_cita }}, '{{ c.doctor_nombre | e }}', '{{ c.fecha }}')"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="6" class="text-center py-8 text-base-content/60">
+                No tienes citas agendadas todavía. ¡Agenda tu primera consulta!
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Agendar Nueva Cita -->
+<dialog id="modalNuevaCita" class="modal">
+  <div class="modal-box max-w-lg">
+    <form method="dialog">
+      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+    </form>
+    <h3 class="text-lg font-bold mb-1">Agendar nueva cita médica</h3>
+    <p class="text-sm text-base-content/60 mb-4">Selecciona un médico general y el horario deseado</p>
+
+    <form method="post" action="{{ url_for('crear_cita') }}" class="space-y-3">
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Médico General</legend>
+        <select name="id_doctor" id="cita_id_doctor" required class="select select-bordered w-full validator">
+          <option value="" disabled selected>Selecciona un médico</option>
+          {% for d in doctores %}
+            <option value="{{ d.id_usuario }}">{{ d.nombre }} ({{ d.consultorio or 'General' }})</option>
+          {% endfor %}
+        </select>
+      </fieldset>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Fecha</legend>
+          <input type="date" name="fecha" min="{{ hoy }}" value="{{ hoy }}" required class="input input-bordered w-full validator" />
+        </fieldset>
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Hora</legend>
+          <input type="time" name="hora" required class="input input-bordered w-full validator" />
+        </fieldset>
+      </div>
+
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Motivo de consulta</legend>
+        <input type="text" name="motivo" minlength="3" maxlength="150" required class="input input-bordered w-full validator" placeholder="Ej. Chequeo general, dolor de garganta..." />
+      </fieldset>
+
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Síntomas (opcional)</legend>
+        <textarea name="sintomas" rows="2" maxlength="500" class="textarea textarea-bordered w-full" placeholder="Describe brevemente tus síntomas..."></textarea>
+      </fieldset>
+
+      <div class="modal-action">
+        <button type="button" class="btn btn-ghost" onclick="modalNuevaCita.close()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Confirmar cita</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<!-- Modal: Ver Diagnóstico y Receta -->
+<dialog id="modalVerReceta" class="modal">
+  <div class="modal-box">
+    <form method="dialog">
+      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+    </form>
+    <h3 class="text-lg font-bold mb-1">Resultado de la consulta</h3>
+    <p class="text-sm text-base-content/60 mb-3">Atendido por: <strong id="recetaDoctor"></strong></p>
+    <div class="space-y-3 bg-base-200 p-4 rounded-box text-sm">
+      <div>
+        <div class="font-semibold text-xs uppercase text-base-content/60">Diagnóstico</div>
+        <p id="recetaDiagnostico" class="mt-1"></p>
+      </div>
+      <div>
+        <div class="font-semibold text-xs uppercase text-base-content/60">Receta e indicaciones</div>
+        <p id="recetaIndicaciones" class="mt-1 whitespace-pre-line"></p>
+      </div>
+    </div>
+    <div class="modal-action">
+      <button type="button" class="btn btn-primary" onclick="modalVerReceta.close()">Cerrar</button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<!-- Modal: Confirmación rápida para eliminar cita -->
+<dialog id="modalEliminarCita" class="modal">
+  <div class="modal-box">
+    <form method="dialog">
+      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+    </form>
+    <h3 class="text-lg font-bold text-error mb-2">Eliminar cita</h3>
+    <p class="text-sm mb-4">
+      ¿Deseas eliminar tu cita con <strong id="delDoctorCita"></strong> del día <strong id="delFechaCita"></strong>?
+    </p>
+    <form method="post" id="formEliminarCita">
+      <div class="modal-action justify-between items-center">
+        <a id="linkVistaEliminarCita" href="#" class="link link-hover text-xs text-base-content/60">
+          Ver detalle completo
+        </a>
+        <div class="flex gap-2">
+          <button type="button" class="btn btn-ghost" onclick="modalEliminarCita.close()">Cancelar</button>
+          <button type="submit" class="btn btn-error">Eliminar</button>
+        </div>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<script>
+  function abrirModalNuevaCita(idDoctor) {
+    const select = document.getElementById('cita_id_doctor');
+    if (idDoctor) {
+      select.value = idDoctor;
+    }
+    modalNuevaCita.showModal();
+  }
+
+  function abrirModalReceta(doctor, diag, receta) {
+    document.getElementById('recetaDoctor').textContent = doctor;
+    document.getElementById('recetaDiagnostico').textContent = diag || 'Sin diagnóstico';
+    document.getElementById('recetaIndicaciones').textContent = receta || 'Sin indicaciones';
+    modalVerReceta.showModal();
+  }
+
+  function abrirModalEliminarCita(id, doctor, fecha) {
+    document.getElementById('delDoctorCita').textContent = doctor;
+    document.getElementById('delFechaCita').textContent = fecha;
+    document.getElementById('formEliminarCita').action = `/usuario/cita/eliminar/${id}`;
+    document.getElementById('linkVistaEliminarCita').href = `/usuario/cita/eliminar/${id}`;
+    modalEliminarCita.showModal();
+  }
+</script>
+{% endblock %}

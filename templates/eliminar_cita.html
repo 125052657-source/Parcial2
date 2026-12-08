@@ -1,0 +1,29 @@
+{% extends "nav_footer.html" %}
+{% block title %}Eliminar Cita{% endblock %}
+
+{% block content %}
+<div class="max-w-lg mx-auto mt-6">
+  <div class="card bg-base-100 shadow-lg border border-error/30">
+    <div class="card-body">
+      <h1 class="text-xl font-bold text-error">Confirmar eliminación de cita</h1>
+      <p class="text-sm text-base-content/70">
+        Estás a punto de eliminar permanentemente la siguiente cita médica:
+      </p>
+
+      <div class="bg-base-200 rounded-box p-4 my-3 space-y-1 text-sm">
+        <p><span class="font-semibold">Cita:</span> #{{ cita.id_cita }}</p>
+        <p><span class="font-semibold">Médico:</span> {{ cita.doctor_nombre }}</p>
+        <p><span class="font-semibold">Consultorio:</span> {{ cita.doctor_consultorio or 'General' }}</p>
+        <p><span class="font-semibold">Fecha y hora:</span> {{ cita.fecha }} · {{ cita.hora }}</p>
+        <p><span class="font-semibold">Motivo:</span> {{ cita.motivo }}</p>
+        <p><span class="font-semibold">Estado:</span> {{ cita.estado }}</p>
+      </div>
+
+      <form method="post" action="{{ url_for('eliminar_cita', id=cita.id_cita) }}" class="card-actions justify-end mt-2">
+        <a href="{{ url_for('usuario') }}" class="btn btn-ghost">Cancelar</a>
+        <button type="submit" class="btn btn-error">Confirmar eliminación</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

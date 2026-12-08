@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Médicos Generales{% endblock %} · Sistema Médico</title>
+  <link rel="icon" type="image/jpeg" href="{{ url_for('logo') }}">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+</head>
+<body class="min-h-screen flex flex-col bg-base-200">
+
+  <!-- Navbar -->
+  <header class="navbar bg-base-100 shadow-sm px-4 lg:px-8 sticky top-0 z-30">
+    <div class="navbar-start">
+      <div class="dropdown">
+        <div tabindex="0" role="button" class="btn btn-ghost lg:hidden">
+          <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h8m-8 6h16" />
+          </svg>
+        </div>
+        <ul tabindex="0" class="menu menu-sm dropdown-content bg-base-100 rounded-box z-10 mt-3 w-52 p-2 shadow">
+          {% if session.get('rol_nombre') == 'Administrador' %}
+          <li><a href="{{ url_for('admin') }}">Panel Administrador</a></li>
+          {% elif session.get('rol_nombre') == 'Doctor' %}
+          <li><a href="{{ url_for('doctor') }}">Agenda Médica</a></li>
+          {% else %}
+          <li><a href="{{ url_for('usuario') }}">Mis Citas</a></li>
+          {% endif %}
+        </ul>
+      </div>
+      <a href="{{ url_for('index') }}" class="btn btn-ghost text-xl font-bold text-primary gap-2">
+        <img src="{{ url_for('logo') }}" alt="Médico General" class="h-9 w-9 object-contain rounded-lg" />
+        <span>Médicos Generales</span>
+      </a>
+    </div>
+
+    <div class="navbar-center hidden lg:flex">
+      <ul class="menu menu-horizontal px-1 gap-1">
+        {% if session.get('rol_nombre') == 'Administrador' %}
+        <li>
+          <a href="{{ url_for('admin') }}" class="{{ 'active font-semibold bg-primary/10 text-primary' if request.endpoint == 'admin' }}">
+            Panel Administrador
+          </a>
+        </li>
+        {% elif session.get('rol_nombre') == 'Doctor' %}
+        <li>
+          <a href="{{ url_for('doctor') }}" class="{{ 'active font-semibold bg-primary/10 text-primary' if request.endpoint == 'doctor' }}">
+            Agenda del Doctor
+          </a>
+        </li>
+        {% else %}
+        <li>
+          <a href="{{ url_for('usuario') }}" class="{{ 'active font-semibold bg-primary/10 text-primary' if request.endpoint in ['usuario', 'editar_cita', 'eliminar_cita'] }}">
+            Médicos y Mis Citas
+          </a>
+        </li>
+        {% endif %}
+      </ul>
+    </div>
+
+    <div class="navbar-end gap-3">
+      <div class="hidden sm:flex flex-col items-end text-right leading-tight">
+        <span class="text-sm font-semibold">{{ session.get('usuario_nombre', 'Usuario') }}</span>
+        <span class="badge badge-xs badge-primary badge-soft">{{ session.get('rol_nombre', 'Rol') }}</span>
+      </div>
+      <div class="dropdown dropdown-end">
+        <div tabindex="0" role="button" class="btn btn-ghost btn-circle avatar avatar-placeholder">
+          <div class="bg-primary text-primary-content w-10 rounded-full flex items-center justify-center">
+            <span class="text-base font-bold">{{ (session.get('usuario_nombre', 'U')[0]) | upper }}</span>
+          </div>
+        </div>
+        <ul tabindex="0" class="menu menu-sm dropdown-content bg-base-100 rounded-box z-10 mt-3 w-56 p-2 shadow-lg border border-base-300">
+          <li class="menu-title">
+            <span class="text-xs">{{ session.get('usuario_correo', '') }}</span>
+          </li>
+          <li><a href="{{ url_for('index') }}">Mi Panel ({{ session.get('rol_nombre', '') }})</a></li>
+          <div class="divider my-1"></div>
+          <li><a href="{{ url_for('logout') }}" class="text-error font-medium">Cerrar sesión</a></li>
+        </ul>
+      </div>
+    </div>
+  </header>
+
+  <!-- Contenido principal -->
+  <main class="flex-1 container mx-auto px-4 py-6 max-w-7xl">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="space-y-2 mb-6">
+          {% for category, message in messages %}
+            {% set alert_class = 'alert-success' if category == 'success' else ('alert-error' if category == 'error' else ('alert-warning' if category == 'warning' else 'alert-info')) %}
+            <div role="alert" class="alert {{ alert_class }} alert-soft shadow-sm flex justify-between items-center">
+              <span>{{ message }}</span>
+              <button type="button" class="btn btn-xs btn-ghost" onclick="this.closest('.alert').remove()" aria-label="Cerrar">✕</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer footer-center bg-base-100 text-base-content p-4 border-t border-base-300 mt-auto">
+    <aside>
+      <p class="text-sm text-base-content/70">
+        Sistema de Médicos Generales &copy; 2026 · Atención Médica Primaria
+      </p>
+    </aside>
+  </footer>
+
+</body>
+</html>

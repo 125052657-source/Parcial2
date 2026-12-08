@@ -1,36 +1,203 @@
-{% extends "base_acceso.html" %}
-{% block titulo %}Registro{% endblock %}
-{% block contenido %}
-<h1>Crear cuenta</h1>
-<p class="subtitulo">Registra tu acceso al sistema</p>
-<form method="post">
-  <div class="campo">
-    <label for="nombre">Nombre completo</label>
-    <input id="nombre" name="nombre" required>
-  </div>
-  <div class="campo">
-    <label for="correo">Correo electrónico</label>
-    <input type="email" id="correo" name="correo" required>
-  </div>
-  <div class="campo">
-    <label for="rol">Rol</label>
-    <select id="rol" name="rol">
-      <option>Médico</option>
-      <option>Recepción</option>
-      <option>Administrador</option>
-    </select>
-  </div>
-  <div class="fila">
-    <div class="campo">
-      <label for="contrasena">Contraseña</label>
-      <input type="password" id="contrasena" name="contrasena" required>
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Registro · Médicos Generales</title>
+  <link rel="icon" type="image/jpeg" href="{{ url_for('logo') }}">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+</head>
+<body class="min-h-screen bg-cover bg-center bg-no-repeat flex items-center justify-center p-4 relative" style="background-image: url('{{ url_for('fondo') }}');">
+
+  <!-- Capa oscura suave para resaltar el formulario -->
+  <div class="pointer-events-none absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+
+  <div class="card w-full max-w-lg bg-base-100 shadow-2xl border border-white/20 relative z-10">
+    <div class="card-body">
+      <div class="text-center mb-3">
+        <img src="{{ url_for('logo') }}" alt="Médico General" class="h-28 mx-auto object-contain mb-2 rounded-xl" />
+        <h1 class="text-xl font-semibold">Crear cuenta</h1>
+        <p class="text-sm text-base-content/60">Regístrate como Paciente, Doctor o Administrador</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="space-y-2 mb-4">
+            {% for category, message in messages %}
+              {% set alert_class = 'alert-success' if category == 'success' else ('alert-error' if category == 'error' else ('alert-warning' if category == 'warning' else 'alert-info')) %}
+              <div role="alert" class="alert {{ alert_class }} alert-soft text-sm flex justify-between items-center">
+                <span>{{ message }}</span>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="this.closest('.alert').remove()" aria-label="Cerrar">✕</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('registro') }}" id="formRegistro" class="space-y-3">
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Nombre completo</legend>
+          <input
+            type="text"
+            name="nombre"
+            value="{{ form.nombre or '' }}"
+            placeholder="Ej. Dra. Laura Castillo"
+            minlength="3"
+            maxlength="100"
+            required
+            class="input input-bordered w-full validator"
+          />
+        </fieldset>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Correo electrónico</legend>
+            <input
+              type="email"
+              name="correo"
+              value="{{ form.correo or '' }}"
+              placeholder="correo@clinica.com"
+              maxlength="120"
+              required
+              class="input input-bordered w-full validator"
+            />
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Teléfono</legend>
+            <input
+              type="tel"
+              name="telefono"
+              value="{{ form.telefono or '' }}"
+              placeholder="555-201-3344"
+              pattern="[0-9+\-\s()]{7,20}"
+              minlength="7"
+              maxlength="20"
+              required
+              class="input input-bordered w-full validator"
+            />
+          </fieldset>
+        </div>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Rol en el sistema</legend>
+          <select name="id_rol" id="reg_rol" required class="select select-bordered w-full validator">
+            <option value="" disabled {{ 'selected' if not form.id_rol }}>Selecciona un rol</option>
+            {% for rol in roles %}
+              <option value="{{ rol.id_rol }}" data-nombre="{{ rol.nombre_rol }}" {{ 'selected' if form.id_rol == rol.id_rol }}>
+                {{ rol.nombre_rol }}
+              </option>
+            {% endfor %}
+          </select>
+        </fieldset>
+
+        <!-- Campos adicionales si el rol es Doctor -->
+        <div id="camposDoctor" class="grid grid-cols-1 gap-3 hidden bg-base-200 p-3 rounded-box">
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Consultorio asignado</legend>
+            <select name="consultorio" id="reg_consultorio" class="select select-bordered w-full validator">
+              <option value="" disabled {{ 'selected' if not form.consultorio }}>Selecciona un consultorio</option>
+              {% for c in consultorios %}
+                <option value="{{ c.nombre_consultorio }}" {{ 'selected' if form.consultorio == c.nombre_consultorio }}>
+                  {{ c.nombre_consultorio }}
+                </option>
+              {% endfor %}
+            </select>
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Horario de atención</legend>
+            <select name="horario" id="reg_horario" class="select select-bordered w-full validator">
+              <option value="" disabled {{ 'selected' if not form.horario }}>Selecciona un horario</option>
+              {% for h in horarios %}
+                <option value="{{ h.descripcion_horario }}" {{ 'selected' if form.horario == h.descripcion_horario }}>
+                  {{ h.descripcion_horario }}
+                </option>
+              {% endfor %}
+            </select>
+          </fieldset>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Contraseña</legend>
+            <input
+              type="password"
+              name="password"
+              id="reg_password"
+              placeholder="Mín. 6 caracteres"
+              minlength="6"
+              required
+              class="input input-bordered w-full validator"
+            />
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Confirmar</legend>
+            <input
+              type="password"
+              name="confirmar"
+              id="reg_confirmar"
+              placeholder="Repite contraseña"
+              minlength="6"
+              required
+              class="input input-bordered w-full validator"
+            />
+          </fieldset>
+        </div>
+        <p id="error_match" class="text-xs text-error hidden">Las contraseñas no coinciden.</p>
+
+        <button type="submit" class="btn btn-primary w-full mt-2">Crear cuenta</button>
+      </form>
+
+      <div class="divider text-xs text-base-content/50">O</div>
+      <p class="text-center text-sm">
+        ¿Ya tienes cuenta?
+        <a href="{{ url_for('login') }}" class="link link-primary font-semibold">Inicia sesión</a>
+      </p>
     </div>
-    <div class="campo">
-      <label for="confirmar">Confirmar</label>
-      <input type="password" id="confirmar" name="confirmar" required>
-    </div>
   </div>
-  <button class="boton ancho" type="submit">Crear cuenta</button>
-</form>
-<p class="pie-acceso">¿Ya tienes cuenta? <a href="{{ url_for('iniciar_sesion') }}">Inicia sesión</a></p>
-{% endblock %}
+
+  <script>
+    const form = document.getElementById('formRegistro');
+    const pass = document.getElementById('reg_password');
+    const conf = document.getElementById('reg_confirmar');
+    const errMatch = document.getElementById('error_match');
+    const rolSelect = document.getElementById('reg_rol');
+    const camposDoctor = document.getElementById('camposDoctor');
+    const regConsultorio = document.getElementById('reg_consultorio');
+    const regHorario = document.getElementById('reg_horario');
+
+    function actualizarCamposDoctor() {
+      const opcion = rolSelect.options[rolSelect.selectedIndex];
+      const nombreRol = opcion ? opcion.dataset.nombre : '';
+      if (nombreRol === 'Doctor') {
+        camposDoctor.classList.remove('hidden');
+        regConsultorio.required = true;
+        regHorario.required = true;
+      } else {
+        camposDoctor.classList.add('hidden');
+        regConsultorio.required = false;
+        regHorario.required = false;
+      }
+    }
+
+    function validarCoincidencia() {
+      if (conf.value && pass.value !== conf.value) {
+        conf.setCustomValidity('Las contraseñas no coinciden');
+        errMatch.classList.remove('hidden');
+      } else {
+        conf.setCustomValidity('');
+        errMatch.classList.add('hidden');
+      }
+    }
+
+    rolSelect.addEventListener('change', actualizarCamposDoctor);
+    actualizarCamposDoctor();
+    pass.addEventListener('input', validarCoincidencia);
+    conf.addEventListener('input', validarCoincidencia);
+    form.addEventListener('submit', validarCoincidencia);
+  </script>
+
+</body>
+</html>

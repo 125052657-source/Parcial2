@@ -1,0 +1,58 @@
+{% extends "nav_footer.html" %}
+{% block title %}Editar Cita{% endblock %}
+
+{% block content %}
+<div class="max-w-xl mx-auto">
+  <div class="mb-6 flex items-center justify-between">
+    <div>
+      <h1 class="text-2xl font-bold">Editar Cita Médica</h1>
+      <p class="text-sm text-base-content/60">Modifica los datos de tu cita #{{ cita.id_cita }}</p>
+    </div>
+    <a href="{{ url_for('usuario') }}" class="btn btn-ghost btn-sm">← Volver</a>
+  </div>
+
+  <div class="card bg-base-100 shadow-md border border-base-300">
+    <div class="card-body">
+      <form method="post" action="{{ url_for('editar_cita', id=cita.id_cita) }}" class="space-y-4">
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Médico General</legend>
+          <select name="id_doctor" required class="select select-bordered w-full validator">
+            {% for d in doctores %}
+              <option value="{{ d.id_usuario }}" {{ 'selected' if cita.id_doctor == d.id_usuario }}>
+                {{ d.nombre }} ({{ d.consultorio or 'General' }})
+              </option>
+            {% endfor %}
+          </select>
+        </fieldset>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Fecha</legend>
+            <input type="date" name="fecha" min="{{ hoy }}" value="{{ cita.fecha }}" required class="input input-bordered w-full validator" />
+          </fieldset>
+
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Hora</legend>
+            <input type="time" name="hora" value="{{ cita.hora_str or cita.hora }}" required class="input input-bordered w-full validator" />
+          </fieldset>
+        </div>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Motivo de consulta</legend>
+          <input type="text" name="motivo" value="{{ cita.motivo }}" minlength="3" maxlength="150" required class="input input-bordered w-full validator" />
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Síntomas (opcional)</legend>
+          <textarea name="sintomas" rows="3" maxlength="500" class="textarea textarea-bordered w-full">{{ cita.sintomas or '' }}</textarea>
+        </fieldset>
+
+        <div class="card-actions justify-end pt-4 border-t border-base-300">
+          <a href="{{ url_for('usuario') }}" class="btn btn-ghost">Cancelar</a>
+          <button type="submit" class="btn btn-primary">Guardar cambios</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

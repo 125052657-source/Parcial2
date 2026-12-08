@@ -1,19 +1,78 @@
-{% extends "base_acceso.html" %}
-{% block titulo %}Iniciar sesión{% endblock %}
-{% block contenido %}
-<h1>Bienvenido de nuevo</h1>
-<p class="subtitulo">Ingresa a tu cuenta para continuar</p>
-<form method="post">
-  <div class="campo">
-    <label for="correo">Correo electrónico</label>
-    <input type="email" id="correo" name="correo" placeholder="doctor@clinica.com" required>
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Iniciar sesión · Sistema Médico</title>
+  <link rel="icon" type="image/jpeg" href="{{ url_for('logo') }}">
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link href="https://cdn.jsdelivr.net/npm/daisyui@5" rel="stylesheet" type="text/css" />
+</head>
+<body class="min-h-screen bg-cover bg-center bg-no-repeat flex items-center justify-center p-4 relative" style="background-image: url('{{ url_for('fondo') }}');">
+
+  <!-- Capa oscura suave para resaltar el formulario -->
+  <div class="pointer-events-none absolute inset-0 bg-slate-900/50 backdrop-blur-[2px]"></div>
+
+  <div class="card w-full max-w-md bg-base-100 shadow-2xl border border-white/20 relative z-10">
+    <div class="card-body">
+      <div class="text-center mb-4">
+        <img src="{{ url_for('logo') }}" alt="Médico General" class="h-32 mx-auto object-contain mb-2 rounded-xl" />
+        <h1 class="text-xl font-semibold">Iniciar sesión</h1>
+        <p class="text-sm text-base-content/60">Ingresa tus credenciales para continuar</p>
+      </div>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          <div class="space-y-2 mb-4">
+            {% for category, message in messages %}
+              {% set alert_class = 'alert-success' if category == 'success' else ('alert-error' if category == 'error' else ('alert-warning' if category == 'warning' else 'alert-info')) %}
+              <div role="alert" class="alert {{ alert_class }} alert-soft text-sm flex justify-between items-center">
+                <span>{{ message }}</span>
+                <button type="button" class="btn btn-xs btn-ghost" onclick="this.closest('.alert').remove()" aria-label="Cerrar">✕</button>
+              </div>
+            {% endfor %}
+          </div>
+        {% endif %}
+      {% endwith %}
+
+      <form method="post" action="{{ url_for('login') }}" class="space-y-4">
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Correo electrónico</legend>
+          <input
+            type="email"
+            name="correo"
+            value="{{ correo or '' }}"
+            placeholder="doctor@clinica.com"
+            maxlength="120"
+            required
+            class="input input-bordered w-full validator"
+          />
+          <p class="validator-hint hidden">Ingresa un correo electrónico válido.</p>
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Contraseña</legend>
+          <input
+            type="password"
+            name="password"
+            placeholder="••••••••"
+            minlength="6"
+            required
+            class="input input-bordered w-full validator"
+          />
+          <p class="validator-hint hidden">La contraseña debe tener al menos 6 caracteres.</p>
+        </fieldset>
+
+        <button type="submit" class="btn btn-primary w-full mt-2">Entrar al sistema</button>
+      </form>
+
+      <div class="divider text-xs text-base-content/50">O</div>
+      <p class="text-center text-sm">
+        ¿No tienes cuenta?
+        <a href="{{ url_for('registro') }}" class="link link-primary font-semibold">Regístrate aquí</a>
+      </p>
+    </div>
   </div>
-  <div class="campo">
-    <label for="contrasena">Contraseña</label>
-    <input type="password" id="contrasena" name="contrasena" placeholder="••••••••" required>
-  </div>
-  <p style="text-align:right;margin-top:-6px"><a href="{{ url_for('recuperar_contrasena') }}">¿Olvidaste tu contraseña?</a></p>
-  <button class="boton ancho" type="submit">Iniciar sesión</button>
-</form>
-<p class="pie-acceso">¿No tienes cuenta? <a href="{{ url_for('registro') }}">Regístrate</a></p>
-{% endblock %}
+
+</body>
+</html>

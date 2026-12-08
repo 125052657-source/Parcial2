@@ -1,0 +1,267 @@
+{% extends "nav_footer.html" %}
+{% block title %}Agenda del Doctor{% endblock %}
+
+{% block content %}
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+  <div>
+    <h1 class="text-2xl font-bold">Agenda Médica · {{ perfil.nombre or session.get('usuario_nombre') }}</h1>
+    <p class="text-sm text-base-content/60">
+      {{ perfil.consultorio or 'Sin consultorio' }} · {{ perfil.horario or 'Sin horario definido' }}
+    </p>
+  </div>
+  <button type="button" class="btn btn-outline btn-primary" onclick="modalPerfilDoctor.showModal()">
+    Editar Consultorio y Horario
+  </button>
+</div>
+
+<!-- Tarjetas de resumen -->
+<div class="stats stats-vertical lg:stats-horizontal shadow-sm bg-base-100 border border-base-300 w-full mb-6">
+  <div class="stat">
+    <div class="stat-title">Total de Citas</div>
+    <div class="stat-value text-primary">{{ resumen.total }}</div>
+    <div class="stat-desc">Asignadas a tu consulta</div>
+  </div>
+  <div class="stat">
+    <div class="stat-title">Pendientes</div>
+    <div class="stat-value text-warning">{{ resumen.pendientes }}</div>
+    <div class="stat-desc">Por confirmar</div>
+  </div>
+  <div class="stat">
+    <div class="stat-title">Confirmadas</div>
+    <div class="stat-value text-info">{{ resumen.confirmadas }}</div>
+    <div class="stat-desc">Listas para atender</div>
+  </div>
+  <div class="stat">
+    <div class="stat-title">Atendidas</div>
+    <div class="stat-value text-success">{{ resumen.atendidas }}</div>
+    <div class="stat-desc">Consultas completadas</div>
+  </div>
+</div>
+
+<!-- Filtros -->
+<div class="card bg-base-100 shadow-sm border border-base-300 mb-6">
+  <div class="card-body py-4">
+    <form method="get" action="{{ url_for('doctor') }}" class="flex flex-col md:flex-row gap-3">
+      <input
+        type="text"
+        name="q"
+        value="{{ q or '' }}"
+        placeholder="Buscar por nombre del paciente o motivo..."
+        class="input input-bordered flex-1"
+      />
+      <select name="estado" class="select select-bordered md:w-52">
+        <option value="">Todos los estados</option>
+        {% for est in estados %}
+          <option value="{{ est }}" {{ 'selected' if estado_filtro == est }}>{{ est }}</option>
+        {% endfor %}
+      </select>
+      <div class="flex gap-2">
+        <button type="submit" class="btn btn-neutral">Filtrar</button>
+        {% if q or estado_filtro %}
+          <a href="{{ url_for('doctor') }}" class="btn btn-ghost">Limpiar</a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Tabla de citas del doctor -->
+<div class="card bg-base-100 shadow-sm border border-base-300">
+  <div class="card-body p-0">
+    <div class="overflow-x-auto">
+      <table class="table table-zebra">
+        <thead>
+          <tr>
+            <th>Fecha / Hora</th>
+            <th>Paciente</th>
+            <th>Contacto</th>
+            <th>Motivo y Síntomas</th>
+            <th>Estado</th>
+            <th class="text-right">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in citas %}
+            <tr>
+              <td>
+                <div class="font-semibold">{{ c.fecha }}</div>
+                <div class="text-xs text-base-content/60 font-mono">{{ c.hora }}</div>
+              </td>
+              <td class="font-medium">{{ c.paciente_nombre }}</td>
+              <td class="text-xs">
+                <div>{{ c.paciente_telefono }}</div>
+                <div class="text-base-content/60">{{ c.paciente_correo }}</div>
+              </td>
+              <td class="max-w-xs">
+                <div class="font-medium text-sm">{{ c.motivo }}</div>
+                {% if c.sintomas %}
+                  <div class="text-xs text-base-content/70">{{ c.sintomas }}</div>
+                {% endif %}
+              </td>
+              <td>
+                {% if c.estado == 'Pendiente' %}
+                  <span class="badge badge-warning badge-soft">{{ c.estado }}</span>
+                {% elif c.estado == 'Confirmada' %}
+                  <span class="badge badge-info badge-soft">{{ c.estado }}</span>
+                {% elif c.estado == 'Atendida' %}
+                  <span class="badge badge-success badge-soft">{{ c.estado }}</span>
+                {% else %}
+                  <span class="badge badge-error badge-soft">{{ c.estado }}</span>
+                {% endif %}
+              </td>
+              <td class="text-right">
+                <div class="flex justify-end gap-1 flex-wrap">
+                  {% if c.estado == 'Pendiente' %}
+                    <form method="post" action="{{ url_for('doctor_cambiar_estado_cita', id=c.id_cita) }}" class="inline">
+                      <input type="hidden" name="estado" value="Confirmada">
+                      <button type="submit" class="btn btn-xs btn-info btn-soft">Confirmar</button>
+                    </form>
+                  {% endif %}
+                  {% if c.estado in ['Pendiente', 'Confirmada'] %}
+                    <button
+                      type="button"
+                      class="btn btn-xs btn-success btn-soft"
+                      onclick="abrirModalAtender({{ c.id_cita }}, '{{ c.paciente_nombre | e }}', '{{ c.motivo | e }}')"
+                    >
+                      Atender
+                    </button>
+                    <form method="post" action="{{ url_for('doctor_cambiar_estado_cita', id=c.id_cita) }}" class="inline">
+                      <input type="hidden" name="estado" value="Cancelada">
+                      <button type="submit" class="btn btn-xs btn-error btn-soft">Cancelar</button>
+                    </form>
+                  {% elif c.estado == 'Atendida' %}
+                    <button
+                      type="button"
+                      class="btn btn-xs btn-ghost"
+                      onclick="abrirModalVerConsulta('{{ c.paciente_nombre | e }}', '{{ c.diagnostico | e }}', '{{ c.receta | e }}')"
+                    >
+                      Ver consulta
+                    </button>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% else %}
+            <tr>
+              <td colspan="6" class="text-center py-8 text-base-content/60">
+                No tienes citas registradas con los filtros actuales.
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Atender Consulta -->
+<dialog id="modalAtenderCita" class="modal">
+  <div class="modal-box max-w-lg">
+    <form method="dialog">
+      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+    </form>
+    <h3 class="text-lg font-bold mb-1">Registrar consulta médica</h3>
+    <p class="text-sm text-base-content/60 mb-4">
+      Paciente: <strong id="atenderPaciente"></strong> · <span id="atenderMotivo"></span>
+    </p>
+
+    <form method="post" id="formAtenderCita" class="space-y-3">
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Diagnóstico</legend>
+        <textarea name="diagnostico" id="atenderDiag" rows="3" minlength="5" required class="textarea textarea-bordered w-full validator" placeholder="Describe el diagnóstico clínico..."></textarea>
+      </fieldset>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Receta e indicaciones</legend>
+        <textarea name="receta" id="atenderReceta" rows="3" minlength="3" required class="textarea textarea-bordered w-full validator" placeholder="Medicamentos, dosis y cuidados..."></textarea>
+      </fieldset>
+      <div class="modal-action">
+        <button type="button" class="btn btn-ghost" onclick="modalAtenderCita.close()">Cancelar</button>
+        <button type="submit" class="btn btn-success">Guardar y finalizar</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<!-- Modal: Ver Consulta Realizada -->
+<dialog id="modalVerConsulta" class="modal">
+  <div class="modal-box">
+    <form method="dialog">
+      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+    </form>
+    <h3 class="text-lg font-bold mb-2">Detalle de la consulta</h3>
+    <p class="text-sm text-base-content/60 mb-3">Paciente: <strong id="verPaciente"></strong></p>
+    <div class="space-y-3 bg-base-200 p-4 rounded-box text-sm">
+      <div>
+        <div class="font-semibold text-xs uppercase text-base-content/60">Diagnóstico</div>
+        <p id="verDiagnostico" class="mt-1"></p>
+      </div>
+      <div>
+        <div class="font-semibold text-xs uppercase text-base-content/60">Receta / Indicaciones</div>
+        <p id="verReceta" class="mt-1 whitespace-pre-line"></p>
+      </div>
+    </div>
+    <div class="modal-action">
+      <button type="button" class="btn btn-primary" onclick="modalVerConsulta.close()">Cerrar</button>
+    </div>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<!-- Modal: Editar Consultorio y Horario -->
+<dialog id="modalPerfilDoctor" class="modal">
+  <div class="modal-box">
+    <form method="dialog">
+      <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+    </form>
+    <h3 class="text-lg font-bold mb-3">Actualizar consultorio y horario</h3>
+    <form method="post" action="{{ url_for('doctor_actualizar_perfil') }}" class="space-y-3">
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Consultorio</legend>
+        <select name="consultorio" required class="select select-bordered w-full validator">
+          <option value="" disabled {{ 'selected' if not perfil.consultorio }}>Selecciona un consultorio</option>
+          {% for c in consultorios %}
+            <option value="{{ c.nombre_consultorio }}" {{ 'selected' if perfil.consultorio == c.nombre_consultorio }}>
+              {{ c.nombre_consultorio }}
+            </option>
+          {% endfor %}
+        </select>
+      </fieldset>
+      <fieldset class="fieldset">
+        <legend class="fieldset-legend">Horario de atención</legend>
+        <select name="horario" required class="select select-bordered w-full validator">
+          <option value="" disabled {{ 'selected' if not perfil.horario }}>Selecciona un horario</option>
+          {% for h in horarios %}
+            <option value="{{ h.descripcion_horario }}" {{ 'selected' if perfil.horario == h.descripcion_horario }}>
+              {{ h.descripcion_horario }}
+            </option>
+          {% endfor %}
+        </select>
+      </fieldset>
+      <div class="modal-action">
+        <button type="button" class="btn btn-ghost" onclick="modalPerfilDoctor.close()">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Guardar cambios</button>
+      </div>
+    </form>
+  </div>
+  <form method="dialog" class="modal-backdrop"><button>close</button></form>
+</dialog>
+
+<script>
+  function abrirModalAtender(id, paciente, motivo) {
+    document.getElementById('atenderPaciente').textContent = paciente;
+    document.getElementById('atenderMotivo').textContent = motivo;
+    document.getElementById('formAtenderCita').action = `/doctor/cita/${id}/atender`;
+    document.getElementById('atenderDiag').value = '';
+    document.getElementById('atenderReceta').value = '';
+    modalAtenderCita.showModal();
+  }
+
+  function abrirModalVerConsulta(paciente, diag, receta) {
+    document.getElementById('verPaciente').textContent = paciente;
+    document.getElementById('verDiagnostico').textContent = diag;
+    document.getElementById('verReceta').textContent = receta;
+    modalVerConsulta.showModal();
+  }
+</script>
+{% endblock %}
