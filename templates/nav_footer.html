@@ -75,6 +75,7 @@
             <span class="text-xs">{{ session.get('usuario_correo', '') }}</span>
           </li>
           <li><a href="{{ url_for('index') }}">Mi Panel ({{ session.get('rol_nombre', '') }})</a></li>
+          <li><button type="button" onclick="modalMiPerfil.showModal()">Mi perfil y contraseña</button></li>
           <div class="divider my-1"></div>
           <li><a href="{{ url_for('logout') }}" class="text-error font-medium">Cerrar sesión</a></li>
         </ul>
@@ -109,6 +110,64 @@
       </p>
     </aside>
   </footer>
+
+  <!-- Modal: Mi Perfil y Contraseña -->
+  <dialog id="modalMiPerfil" class="modal">
+    <div class="modal-box">
+      <form method="dialog">
+        <button class="btn btn-sm btn-circle btn-ghost absolute right-2 top-2">✕</button>
+      </form>
+      <h3 class="text-lg font-bold mb-1">Mi perfil</h3>
+      <p class="text-sm text-base-content/60 mb-4">{{ session.get('usuario_correo', '') }} · {{ session.get('rol_nombre', '') }}</p>
+
+      <form method="post" action="{{ url_for('actualizar_mi_perfil') }}" class="space-y-3">
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Nombre completo</legend>
+          <input type="text" name="nombre" value="{{ session.get('usuario_nombre', '') }}" minlength="3" maxlength="100" required class="input input-bordered w-full validator" />
+        </fieldset>
+
+        <fieldset class="fieldset">
+          <legend class="fieldset-legend">Teléfono</legend>
+          <input type="tel" name="telefono" value="{{ session.get('usuario_telefono', '') }}" pattern="[0-9+\-\s()]{7,20}" minlength="7" maxlength="20" required class="input input-bordered w-full validator" />
+        </fieldset>
+
+        <div class="divider text-xs text-base-content/50">Cambiar contraseña (opcional)</div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Nueva contraseña</legend>
+            <input type="password" name="password" id="perfil_pass" minlength="6" placeholder="Opcional" class="input input-bordered w-full" />
+          </fieldset>
+          <fieldset class="fieldset">
+            <legend class="fieldset-legend">Confirmar</legend>
+            <input type="password" name="confirmar" id="perfil_conf" minlength="6" placeholder="Repite" class="input input-bordered w-full" />
+          </fieldset>
+        </div>
+
+        <div class="modal-action">
+          <button type="button" class="btn btn-ghost" onclick="modalMiPerfil.close()">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar perfil</button>
+        </div>
+      </form>
+    </div>
+    <form method="dialog" class="modal-backdrop"><button>close</button></form>
+  </dialog>
+
+  <script>
+    const pPass = document.getElementById('perfil_pass');
+    const pConf = document.getElementById('perfil_conf');
+    if (pPass && pConf) {
+      const validarPerfilPass = () => {
+        if (pPass.value || pConf.value) {
+          pConf.setCustomValidity(pPass.value !== pConf.value ? 'Las contraseñas no coinciden' : '');
+        } else {
+          pConf.setCustomValidity('');
+        }
+      };
+      pPass.addEventListener('input', validarPerfilPass);
+      pConf.addEventListener('input', validarPerfilPass);
+    }
+  </script>
 
 </body>
 </html>

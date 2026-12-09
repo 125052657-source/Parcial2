@@ -179,7 +179,7 @@ def login():
             cur = mysql.connection.cursor()
             cur.execute(
                 """
-                SELECT u.id_usuario, u.nombre, u.correo, u.password, u.id_rol,
+                SELECT u.id_usuario, u.nombre, u.correo, u.telefono, u.password, u.id_rol,
                        u.consultorio, u.horario, r.nombre_rol
                 FROM usuarios u
                 INNER JOIN roles r ON u.id_rol = r.id_rol
@@ -198,6 +198,7 @@ def login():
             session["usuario_id"] = user["id_usuario"]
             session["usuario_nombre"] = user["nombre"]
             session["usuario_correo"] = user["correo"]
+            session["usuario_telefono"] = user["telefono"]
             session["rol_id"] = user["id_rol"]
             session["rol_nombre"] = user["nombre_rol"]
 
@@ -341,6 +342,55 @@ def logout():
     session.clear()
     flash("Has cerrado sesión correctamente.", "info")
     return redirect(url_for("login"))
+
+
+@app.route("/perfil", methods=["POST"])
+@login_required
+def actualizar_mi_perfil():
+    nombre = request.form.get("nombre", "").strip()
+    telefono = request.form.get("telefono", "").strip()
+    password = request.form.get("password", "")
+    confirmar = request.form.get("confirmar", "")
+
+    errores = []
+    if len(nombre) < 3 or len(nombre) > 100:
+        errores.append("El nombre debe tener entre 3 y 100 caracteres.")
+    if not PHONE_REGEX.match(telefono):
+        errores.append("El teléfono debe tener entre 7 y 20 caracteres válidos.")
+    if password or confirmar:
+        if len(password) < 6:
+            errores.append("La nueva contraseña debe tener al menos 6 caracteres.")
+        if password != confirmar:
+            errores.append("Las contraseñas no coinciden.")
+
+    if errores:
+        for err in errores:
+            flash(err, "error")
+        return redirect(url_for("index"))
+
+    try:
+        cur = mysql.connection.cursor()
+        if password:
+            password_hash = generate_password_hash(password)
+            cur.execute(
+                "UPDATE usuarios SET nombre = %s, telefono = %s, password = %s WHERE id_usuario = %s",
+                (nombre, telefono, password_hash, session["usuario_id"]),
+            )
+        else:
+            cur.execute(
+                "UPDATE usuarios SET nombre = %s, telefono = %s WHERE id_usuario = %s",
+                (nombre, telefono, session["usuario_id"]),
+            )
+        mysql.connection.commit()
+        cur.close()
+
+        session["usuario_nombre"] = nombre
+        session["usuario_telefono"] = telefono
+        flash("Tu perfil se actualizó correctamente.", "success")
+    except Exception as e:
+        flash(f"Error al actualizar tu perfil: {e}", "error")
+
+    return redirect(url_for("index"))
 
 
 # ---------- Panel de Administrador ----------
@@ -1017,6 +1067,19 @@ def crear_cita():
 
         cur.execute(
             """
+            SELECT id_cita FROM citas
+            WHERE id_doctor = %s AND fecha = %s AND TIME_FORMAT(hora, '%%H:%%i') = %s
+              AND estado IN ('Pendiente', 'Confirmada')
+            """,
+            (datos["id_doctor"], datos["fecha"], datos["hora"]),
+        )
+        if cur.fetchone():
+            cur.close()
+            flash("Ese médico ya tiene una cita agendada en esa fecha y hora. Elige otro horario.", "warning")
+            return redirect(url_for("usuario"))
+
+        cur.execute(
+            """
             INSERT INTO citas (id_paciente, id_doctor, fecha, hora, motivo, sintomas, estado)
             VALUES (%s, %s, %s, %s, %s, %s, 'Pendiente')
             """,
@@ -1082,6 +1145,21 @@ def editar_cita(id):
 
         try:
             cur = mysql.connection.cursor()
+            cur.execute(
+                """
+                SELECT id_cita FROM citas
+                WHERE id_doctor = %s AND fecha = %s AND TIME_FORMAT(hora, '%%H:%%i') = %s
+                  AND estado IN ('Pendiente', 'Confirmada') AND id_cita != %s
+                """,
+                (datos["id_doctor"], datos["fecha"], datos["hora"], id),
+            )
+            if cur.fetchone():
+                cur.close()
+                flash("Ese médico ya tiene otra cita agendada en esa fecha y hora. Elige otro horario.", "warning")
+                datos["id_cita"] = id
+                datos["hora_str"] = datos["hora"]
+                return render_template("editar_cita.html", cita=datos, doctores=doctores, hoy=date.today().isoformat())
+
             cur.execute(
                 """
                 UPDATE citas

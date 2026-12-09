@@ -241,6 +241,7 @@
       </div>
     </div>
     <div class="modal-action">
+      <button type="button" class="btn btn-outline btn-primary" onclick="imprimirReceta()">Imprimir receta</button>
       <button type="button" class="btn btn-primary" onclick="modalVerReceta.close()">Cerrar</button>
     </div>
   </div>
@@ -286,6 +287,25 @@
     document.getElementById('recetaDiagnostico').textContent = diag || 'Sin diagnóstico';
     document.getElementById('recetaIndicaciones').textContent = receta || 'Sin indicaciones';
     modalVerReceta.showModal();
+  }
+
+  function imprimirReceta() {
+    const doctor = document.getElementById('recetaDoctor').textContent;
+    const diag = document.getElementById('recetaDiagnostico').textContent;
+    const receta = document.getElementById('recetaIndicaciones').textContent;
+    const win = window.open('', '_blank', 'width=700,height=600');
+    win.document.write(`
+      <html><head><title>Receta Médica</title>
+      <style>body{font-family:Arial,sans-serif;padding:32px;color:#111}h1{color:#0B3560;margin-bottom:4px}hr{margin:16px 0}pre{white-space:pre-wrap;font-family:inherit}</style>
+      </head><body>
+      <h1>Médico General · Receta Médica</h1>
+      <p><strong>Atendido por:</strong> ${doctor}</p><hr>
+      <p><strong>Diagnóstico:</strong><br>${diag}</p>
+      <p><strong>Receta e indicaciones:</strong></p><pre>${receta}</pre>
+      <script>window.onload=function(){window.print();}<\/script>
+      </body></html>
+    `);
+    win.document.close();
   }
 
   function abrirModalEliminarCita(id, doctor, fecha) {
