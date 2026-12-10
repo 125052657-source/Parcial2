@@ -12,7 +12,6 @@
   </button>
 </div>
 
-<!-- Tarjetas de resumen -->
 <div class="stats stats-vertical lg:stats-horizontal shadow-sm bg-base-100 border border-base-300 w-full mb-6">
   <div class="stat">
     <div class="stat-title">Total Usuarios</div>
@@ -36,7 +35,6 @@
   </div>
 </div>
 
-<!-- Pestañas de Administración -->
 <div role="tablist" class="tabs tabs-box bg-base-100 border border-base-300 p-1 mb-6 w-fit">
   <button type="button" role="tab" id="tabBtn-usuarios" class="tab {{ 'tab-active font-semibold' if tab == 'usuarios' }}" onclick="cambiarTab('usuarios')">
     Usuarios ({{ usuarios | length }})
@@ -49,7 +47,6 @@
   </button>
 </div>
 
-<!-- ================= TAB 1: USUARIOS ================= -->
 <section id="panel-usuarios" class="{{ 'hidden' if tab != 'usuarios' }}">
   <div class="card bg-base-100 shadow-sm border border-base-300 mb-6">
     <div class="card-body py-4">
@@ -173,7 +170,6 @@
   </div>
 </section>
 
-<!-- ================= TAB 2: TODAS LAS CITAS ================= -->
 <section id="panel-citas" class="{{ 'hidden' if tab != 'citas' }}">
   <div class="card bg-base-100 shadow-sm border border-base-300">
     <div class="card-body p-0">
@@ -253,7 +249,6 @@
   </div>
 </section>
 
-<!-- ================= TAB 3: CONSULTORIOS Y HORARIOS ================= -->
 <section id="panel-catalogos" class="{{ 'hidden' if tab != 'catalogos' }}">
   <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
     <!-- Catálogo de Consultorios -->
@@ -374,7 +369,6 @@
   </div>
 </section>
 
-<!-- Modal: Registrar Usuario -->
 <dialog id="modalRegistrarUsuario" class="modal">
   <div class="modal-box max-w-lg">
     <form method="dialog">
